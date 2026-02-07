@@ -161,15 +161,18 @@ backend:
 
   - task: "Profile CRUD API - Delete profile"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
         - agent: "main"
         - comment: "DELETE /api/profiles/{id} implemented, needs testing"
+        - working: true
+        - agent: "testing"
+        - comment: "✅ TESTED: DELETE /api/profiles/{id} working correctly. Successfully deletes profiles, returns proper 404 for non-existent profiles. All error handling working as expected."
 
   - task: "Search profiles"
     implemented: true
