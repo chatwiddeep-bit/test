@@ -146,15 +146,18 @@ backend:
 
   - task: "Profile CRUD API - Update profile"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
         - agent: "main"
         - comment: "PUT /api/profiles/{id} implemented, needs testing"
+        - working: true
+        - agent: "testing"
+        - comment: "✅ TESTED: PUT /api/profiles/{id} working correctly. Successfully updates profile data, returns proper 404 for non-existent profiles. Partial updates working as expected."
 
   - task: "Profile CRUD API - Delete profile"
     implemented: true
