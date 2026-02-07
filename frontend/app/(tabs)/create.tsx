@@ -306,7 +306,7 @@ export default function CreateProfileScreen() {
       <Text style={styles.label}>Height</Text>
       <TextInput
         style={styles.input}
-        placeholder="e.g., 5'8""
+        placeholder={'e.g., 5\'8"'}
         value={height}
         onChangeText={setHeight}
         placeholderTextColor="#999"
