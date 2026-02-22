@@ -348,7 +348,7 @@ export default function CreateProfileScreen() {
       <TextInput style={styles.input} placeholder={t.caste} value={caste} onChangeText={setCaste} placeholderTextColor="#999" />
 
       <Text style={styles.label}>{t.height}</Text>
-      <TextInput style={styles.input} placeholder="5'8\"" value={height} onChangeText={setHeight} placeholderTextColor="#999" />
+      <TextInput style={styles.input} placeholder={'5\'8"'} value={height} onChangeText={setHeight} placeholderTextColor="#999" />
 
       <Text style={styles.label}>{t.education}</Text>
       <TextInput style={styles.input} placeholder={t.education} value={education} onChangeText={setEducation} placeholderTextColor="#999" />
