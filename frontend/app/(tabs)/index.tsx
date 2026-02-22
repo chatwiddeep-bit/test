@@ -5,14 +5,18 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image,
   RefreshControl,
   ActivityIndicator,
   Platform,
+  Modal,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useAuth } from '../../src/context/AuthContext';
+import NaksheedarFrame from '../../src/components/NaksheedarFrame';
+import { MAHARASHTRA_DISTRICTS } from '../../src/constants/districts';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
@@ -29,9 +33,10 @@ interface Profile {
     marital_status: string;
   };
   photos: string[];
+  biodata_image?: string;
   address: {
-    city: string;
-    state: string;
+    district: string;
+    village_town?: string;
   };
   hobbies: string[];
 }
@@ -48,31 +53,39 @@ function calculateAge(dob: string): number {
 }
 
 export default function BrowseScreen() {
+  const { user, token, t } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'Male' | 'Female'>('all');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('');
+  const [showDistrictPicker, setShowDistrictPicker] = useState(false);
   const router = useRouter();
 
   const fetchProfiles = useCallback(async () => {
     try {
-      const url = filter === 'all' 
-        ? `${API_URL}/api/profiles`
-        : `${API_URL}/api/profiles?gender=${filter}`;
-      const response = await fetch(url);
+      let url = `${API_URL}/api/profiles`;
+      if (selectedDistrict) {
+        url += `?district=${encodeURIComponent(selectedDistrict)}`;
+      }
+      
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       const data = await response.json();
-      setProfiles(data);
+      setProfiles(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error fetching profiles:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filter]);
+  }, [selectedDistrict, token]);
 
   useEffect(() => {
-    fetchProfiles();
-  }, [fetchProfiles]);
+    if (token) {
+      fetchProfiles();
+    }
+  }, [fetchProfiles, token]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -90,22 +103,16 @@ export default function BrowseScreen() {
         activeOpacity={0.8}
       >
         <View style={styles.cardImageContainer}>
-          {photo ? (
-            <Image source={{ uri: photo }} style={styles.cardImage} />
-          ) : (
-            <View style={styles.placeholderImage}>
-              <Ionicons name="person" size={60} color="#ccc" />
-            </View>
-          )}
+          <NaksheedarFrame imageUri={photo} size={140} borderWidth={10} />
         </View>
         <View style={styles.cardContent}>
           <Text style={styles.cardName}>{item.personal_info.name}</Text>
           <Text style={styles.cardInfo}>
-            {age} yrs | {item.personal_info.height || 'N/A'}
+            {age} {t.years} | {item.personal_info.height || 'N/A'}
           </Text>
           <Text style={styles.cardLocation}>
             <Ionicons name="location" size={12} color="#666" />
-            {' '}{item.address.city}, {item.address.state}
+            {' '}{item.address.district}
           </Text>
           {item.personal_info.occupation && (
             <Text style={styles.cardOccupation}>
@@ -125,45 +132,47 @@ export default function BrowseScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#E91E63" />
-        <Text style={styles.loadingText}>Loading profiles...</Text>
+        <Text style={styles.loadingText}>{t.loading}</Text>
       </View>
     );
   }
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
-      {/* Filter Buttons */}
-      <View style={styles.filterContainer}>
+      {/* District Filter */}
+      <TouchableOpacity
+        style={styles.filterButton}
+        onPress={() => setShowDistrictPicker(true)}
+      >
+        <Ionicons name="filter" size={18} color="#E91E63" />
+        <Text style={styles.filterButtonText}>
+          {selectedDistrict || t.filterByDistrict}
+        </Text>
+        <Ionicons name="chevron-down" size={18} color="#E91E63" />
+      </TouchableOpacity>
+
+      {/* Paywall Banner */}
+      {user && !user.is_paid && (
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
-          onPress={() => setFilter('all')}
+          style={styles.paywallBanner}
+          onPress={() => router.push('/payment')}
         >
-          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>All</Text>
+          <Ionicons name="lock-closed" size={18} color="#fff" />
+          <Text style={styles.paywallText}>{t.accountLocked}</Text>
+          <Text style={styles.paywallButton}>{t.activateAccount}</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterButton, filter === 'Male' && styles.filterButtonActive]}
-          onPress={() => setFilter('Male')}
-        >
-          <Text style={[styles.filterText, filter === 'Male' && styles.filterTextActive]}>Groom</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterButton, filter === 'Female' && styles.filterButtonActive]}
-          onPress={() => setFilter('Female')}
-        >
-          <Text style={[styles.filterText, filter === 'Female' && styles.filterTextActive]}>Bride</Text>
-        </TouchableOpacity>
-      </View>
+      )}
 
       {profiles.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="heart-outline" size={80} color="#ccc" />
-          <Text style={styles.emptyText}>No profiles found</Text>
-          <Text style={styles.emptySubtext}>Be the first to create a profile!</Text>
+          <Text style={styles.emptyText}>{t.noProfiles}</Text>
+          <Text style={styles.emptySubtext}>{t.beFirst}</Text>
           <TouchableOpacity
             style={styles.createButton}
             onPress={() => router.push('/(tabs)/create')}
           >
-            <Text style={styles.createButtonText}>Create Profile</Text>
+            <Text style={styles.createButtonText}>{t.createProfile}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -179,6 +188,57 @@ export default function BrowseScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* District Picker Modal */}
+      <Modal
+        visible={showDistrictPicker}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowDistrictPicker(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t.selectDistrict}</Text>
+              <TouchableOpacity onPress={() => setShowDistrictPicker(false)}>
+                <Ionicons name="close" size={24} color="#333" />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              style={styles.districtOption}
+              onPress={() => {
+                setSelectedDistrict('');
+                setShowDistrictPicker(false);
+              }}
+            >
+              <Text style={[styles.districtText, !selectedDistrict && styles.districtTextActive]}>
+                {t.all}
+              </Text>
+            </TouchableOpacity>
+            <ScrollView style={styles.districtList}>
+              {MAHARASHTRA_DISTRICTS.map((district) => (
+                <TouchableOpacity
+                  key={district}
+                  style={styles.districtOption}
+                  onPress={() => {
+                    setSelectedDistrict(district);
+                    setShowDistrictPicker(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.districtText,
+                      selectedDistrict === district && styles.districtTextActive,
+                    ]}
+                  >
+                    {district}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -199,31 +259,46 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
   },
-  filterContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
   filterButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 8,
-    marginHorizontal: 8,
-    borderRadius: 20,
-    backgroundColor: '#f0f0f0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    marginHorizontal: 16,
+    marginVertical: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 25,
+    borderWidth: 1,
+    borderColor: '#E91E63',
+    gap: 8,
   },
-  filterButtonActive: {
-    backgroundColor: '#E91E63',
-  },
-  filterText: {
-    fontSize: 14,
+  filterButtonText: {
+    fontSize: 15,
+    color: '#E91E63',
     fontWeight: '600',
-    color: '#666',
   },
-  filterTextActive: {
+  paywallBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#C9A227',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    gap: 8,
+  },
+  paywallText: {
+    flex: 1,
+    fontSize: 13,
     color: '#fff',
+  },
+  paywallButton: {
+    fontSize: 13,
+    color: '#fff',
+    fontWeight: 'bold',
+    textDecorationLine: 'underline',
   },
   listContainer: {
     padding: 8,
@@ -240,53 +315,48 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     maxWidth: '47%',
+    alignItems: 'center',
+    paddingTop: 12,
   },
   cardImageContainer: {
-    width: '100%',
-    aspectRatio: 1,
-    backgroundColor: '#f0f0f0',
-  },
-  cardImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  placeholderImage: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
   },
   cardContent: {
     padding: 12,
+    width: '100%',
   },
   cardName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 'bold',
     color: '#333',
     marginBottom: 4,
+    textAlign: 'center',
   },
   cardInfo: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#666',
     marginBottom: 2,
+    textAlign: 'center',
   },
   cardLocation: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#666',
     marginBottom: 2,
+    textAlign: 'center',
   },
   cardOccupation: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#666',
     marginBottom: 2,
+    textAlign: 'center',
   },
   cardReligion: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#E91E63',
     marginTop: 4,
     fontWeight: '500',
+    textAlign: 'center',
   },
   emptyContainer: {
     flex: 1,
@@ -317,5 +387,46 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '70%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  districtList: {
+    maxHeight: 400,
+  },
+  districtOption: {
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  districtText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  districtTextActive: {
+    color: '#E91E63',
+    fontWeight: '600',
   },
 });

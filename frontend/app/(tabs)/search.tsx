@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
-  Image,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -15,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useAuth } from '../../src/context/AuthContext';
+import NaksheedarFrame from '../../src/components/NaksheedarFrame';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
@@ -24,15 +25,11 @@ interface Profile {
     name: string;
     dob: string;
     gender: string;
-    religion?: string;
-    education?: string;
     occupation?: string;
-    height?: string;
   };
   photos: string[];
   address: {
-    city: string;
-    state: string;
+    district: string;
   };
 }
 
@@ -48,6 +45,7 @@ function calculateAge(dob: string): number {
 }
 
 export default function SearchScreen() {
+  const { token, t } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(false);
@@ -63,10 +61,11 @@ export default function SearchScreen() {
     
     try {
       const response = await fetch(
-        `${API_URL}/api/profiles/search/${encodeURIComponent(searchQuery.trim())}`
+        `${API_URL}/api/profiles/search/${encodeURIComponent(searchQuery.trim())}`,
+        { headers: { Authorization: `Bearer ${token}` } }
       );
       const data = await response.json();
-      setResults(data);
+      setResults(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error searching:', error);
     } finally {
@@ -84,23 +83,15 @@ export default function SearchScreen() {
         onPress={() => router.push(`/profile/${item.id}`)}
         activeOpacity={0.8}
       >
-        <View style={styles.resultImageContainer}>
-          {photo ? (
-            <Image source={{ uri: photo }} style={styles.resultImage} />
-          ) : (
-            <View style={styles.placeholderImage}>
-              <Ionicons name="person" size={40} color="#ccc" />
-            </View>
-          )}
-        </View>
+        <NaksheedarFrame imageUri={photo} size={70} borderWidth={6} />
         <View style={styles.resultContent}>
           <Text style={styles.resultName}>{item.personal_info.name}</Text>
           <Text style={styles.resultInfo}>
-            {age} yrs | {item.personal_info.gender}
+            {age} {t.years} | {item.personal_info.gender}
           </Text>
           <Text style={styles.resultLocation}>
             <Ionicons name="location" size={12} color="#666" />
-            {' '}{item.address.city}, {item.address.state}
+            {' '}{item.address.district}
           </Text>
           {item.personal_info.occupation && (
             <Text style={styles.resultOccupation}>
@@ -116,17 +107,14 @@ export default function SearchScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <KeyboardAvoidingView 
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.keyboardView} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* Search Bar */}
         <View style={styles.searchContainer}>
           <View style={styles.searchInputContainer}>
             <Ionicons name="search" size={20} color="#999" />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search by name, city, or occupation"
+              placeholder={t.searchPlaceholder}
               value={searchQuery}
               onChangeText={setSearchQuery}
               onSubmitEditing={handleSearch}
@@ -140,7 +128,7 @@ export default function SearchScreen() {
             )}
           </View>
           <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
-            <Text style={styles.searchButtonText}>Search</Text>
+            <Text style={styles.searchButtonText}>{t.search}</Text>
           </TouchableOpacity>
         </View>
 
@@ -148,19 +136,19 @@ export default function SearchScreen() {
         {loading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#E91E63" />
-            <Text style={styles.loadingText}>Searching...</Text>
+            <Text style={styles.loadingText}>{t.loading}</Text>
           </View>
         ) : !searched ? (
           <View style={styles.emptyContainer}>
             <Ionicons name="search" size={80} color="#ddd" />
-            <Text style={styles.emptyTitle}>Find Your Match</Text>
-            <Text style={styles.emptyText}>Search by name, city, or occupation</Text>
+            <Text style={styles.emptyTitle}>{t.findMatch}</Text>
+            <Text style={styles.emptyText}>{t.searchPlaceholder}</Text>
           </View>
         ) : results.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Ionicons name="sad-outline" size={80} color="#ddd" />
-            <Text style={styles.emptyTitle}>No Results Found</Text>
-            <Text style={styles.emptyText}>Try a different search term</Text>
+            <Text style={styles.emptyTitle}>{t.noResults}</Text>
+            <Text style={styles.emptyText}>{t.tryDifferent}</Text>
           </View>
         ) : (
           <FlatList
@@ -177,130 +165,23 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    padding: 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    gap: 12,
-  },
-  searchInputContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#333',
-  },
-  searchButton: {
-    backgroundColor: '#E91E63',
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    justifyContent: 'center',
-  },
-  searchButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#666',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  emptyTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#333',
-    marginTop: 16,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 8,
-    textAlign: 'center',
-  },
-  resultsList: {
-    padding: 16,
-  },
-  resultCard: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    alignItems: 'center',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-  },
-  resultImageContainer: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    overflow: 'hidden',
-    backgroundColor: '#f0f0f0',
-  },
-  resultImage: {
-    width: '100%',
-    height: '100%',
-  },
-  placeholderImage: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  resultContent: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  resultName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  resultInfo: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 2,
-  },
-  resultLocation: {
-    fontSize: 13,
-    color: '#666',
-    marginTop: 2,
-  },
-  resultOccupation: {
-    fontSize: 13,
-    color: '#666',
-    marginTop: 2,
-  },
+  container: { flex: 1, backgroundColor: '#f5f5f5' },
+  keyboardView: { flex: 1 },
+  searchContainer: { flexDirection: 'row', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee', gap: 12 },
+  searchInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f5f5f5', borderRadius: 12, paddingHorizontal: 12, gap: 8 },
+  searchInput: { flex: 1, paddingVertical: 12, fontSize: 16, color: '#333' },
+  searchButton: { backgroundColor: '#E91E63', paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center' },
+  searchButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: 16, fontSize: 16, color: '#666' },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  emptyTitle: { fontSize: 22, fontWeight: 'bold', color: '#333', marginTop: 16 },
+  emptyText: { fontSize: 14, color: '#666', marginTop: 8, textAlign: 'center' },
+  resultsList: { padding: 16 },
+  resultCard: { flexDirection: 'row', backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 12, alignItems: 'center', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 },
+  resultContent: { flex: 1, marginLeft: 16 },
+  resultName: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+  resultInfo: { fontSize: 14, color: '#666', marginTop: 2 },
+  resultLocation: { fontSize: 13, color: '#666', marginTop: 2 },
+  resultOccupation: { fontSize: 13, color: '#666', marginTop: 2 },
 });
